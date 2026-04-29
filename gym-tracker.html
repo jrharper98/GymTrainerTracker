@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GymTrack">
+<meta name="mobile-web-app-capable" content="yes">
+<title>GymTrack</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --accent: #4f8ef7;
+    --accent2: #7c5cfc;
+    --green: #2dd4a0;
+    --yellow: #f5c842;
+    --red: #f05b6b;
+    --muted: #5a6080;
+    --text: #e8eaf6;
+    --text2: #9aa0c0;
+    --radius: 10px;
+    --cell-w: 64px;
+    --cell-h: 48px;
+    --name-w: 130px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+  /* ── Header ── */
+  #header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: env(safe-area-inset-top, 12px) 16px 0;
+    padding-bottom: 0;
+  }
+  #header-top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 10px;
+  }
+  #logo { font-size: 20px; font-weight: 700; letter-spacing: -.5px; }
+  #logo span { color: var(--accent); }
+  #week-nav { display: flex; align-items: center; gap: 8px; }
+  .nav-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 6px 10px;
+    cursor: pointer; font-size: 16px; line-height: 1;
+    transition: background .15s;
+  }
+  .nav-btn:active { background: var(--border); }
+  #week-label { font-size: 13px; color: var(--text2); min-width: 100px; text-align: center; }
+
+  /* ── Tab bar ── */
+  #tab-bar {
+    display: flex; overflow-x: auto; gap: 4px; padding: 8px 0 10px;
+    scrollbar-width: none;
+  }
+  #tab-bar::-webkit-scrollbar { display: none; }
+  .tab {
+    flex-shrink: 0; padding: 6px 14px; border-radius: 20px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); color: var(--text2);
+    background: transparent; transition: all .15s;
+    white-space: nowrap;
+  }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tab:active { opacity: .7; }
+
+  /* ── Main scroll area ── */
+  #main {
+    position: fixed;
+    top: var(--header-h, 110px);
+    left: 0; right: 0; bottom: 0;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ── Grid ── */
+  #grid-wrap { padding: 12px 0 80px; }
+  .day-section { margin-bottom: 20px; }
+  .day-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
+    color: var(--muted); text-transform: uppercase;
+    padding: 4px 16px 8px;
+  }
+
+  /* sticky trainer column + horizontal scroll */
+  .day-scroll-outer { overflow-x: auto; scrollbar-width: none; }
+  .day-scroll-outer::-webkit-scrollbar { display: none; }
+  .day-grid { display: table; border-collapse: collapse; min-width: 100%; }
+  .grid-row { display: table-row; }
+
+  /* time header row */
+  .time-header { display: table-row; }
+  .time-corner {
+    display: table-cell; width: var(--name-w); min-width: var(--name-w);
+    position: sticky; left: 0; z-index: 10;
+    background: var(--bg); border-bottom: 1px solid var(--border);
+    padding: 4px 8px;
+  }
+  .time-cell {
+    display: table-cell; width: var(--cell-w); min-width: var(--cell-w);
+    text-align: center; font-size: 10px; color: var(--muted); font-weight: 600;
+    padding: 4px 2px; border-bottom: 1px solid var(--border);
+    vertical-align: bottom; white-space: nowrap;
+  }
+  .time-cell.half { color: var(--border); }
+
+  /* trainer rows */
+  .trainer-row { display: table-row; }
+  .trainer-name {
+    display: table-cell; width: var(--name-w); min-width: var(--name-w);
+    position: sticky; left: 0; z-index: 5;
+    background: var(--bg);
+    font-size: 12px; font-weight: 600; color: var(--text2);
+    padding: 4px 8px; vertical-align: middle;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: var(--name-w);
+  }
+  .session-cell {
+    display: table-cell; width: var(--cell-w); min-width: var(--cell-w);
+    height: var(--cell-h); vertical-align: middle;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid rgba(46,51,80,.4);
+    padding: 2px;
+    position: relative;
+  }
+  .session-cell.half-hour { background: rgba(79,142,247,.03); }
+
+  /* session chip */
+  .chip {
+    display: block; width: 100%; height: 100%;
+    border-radius: 6px; font-size: 9px; font-weight: 700;
+    line-height: 1.2; padding: 3px 4px;
+    cursor: pointer; user-select: none;
+    overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; text-align: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: opacity .1s, transform .1s;
+    position: relative;
+  }
+  .chip:active { opacity: .75; transform: scale(.95); }
+
+  /* Pending (scheduled but unconfirmed) */
+  .chip.pending {
+    background: rgba(245,200,66,.12);
+    border: 1.5px solid rgba(245,200,66,.5);
+    color: var(--yellow);
+  }
+  /* Confirmed (session happened) */
+  .chip.confirmed {
+    background: rgba(45,212,160,.12);
+    border: 1.5px solid rgba(45,212,160,.5);
+    color: var(--green);
+  }
+  /* Confirmed indicator dot */
+  .chip.confirmed::after {
+    content: '✓';
+    position: absolute; top: 2px; right: 3px;
+    font-size: 8px; color: var(--green);
+  }
+
+  /* ── FAB add session ── */
+  #fab {
+    position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); right: 20px;
+    width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; color: #fff; font-size: 24px; cursor: pointer;
+    box-shadow: 0 4px 20px rgba(79,142,247,.4);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200; transition: transform .15s;
+  }
+  #fab:active { transform: scale(.9); }
+
+  /* ── Stats bar ── */
+  #stats-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 8px);
+    display: flex; gap: 20px; align-items: center;
+  }
+  .stat { text-align: center; }
+  .stat-n { font-size: 18px; font-weight: 700; }
+  .stat-l { font-size: 10px; color: var(--muted); letter-spacing: .5px; text-transform: uppercase; }
+  .stat-n.yellow { color: var(--yellow); }
+  .stat-n.green { color: var(--green); }
+  #conf-pct {
+    margin-left: auto; font-size: 12px; font-weight: 700; color: var(--text2);
+  }
+  #conf-pct span { color: var(--accent); font-size: 20px; }
+
+  /* ── Modal ── */
+  #modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 300;
+    background: rgba(0,0,0,.6); backdrop-filter: blur(4px);
+    align-items: flex-end; justify-content: center;
+  }
+  #modal-backdrop.open { display: flex; }
+  #modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    width: 100%; max-width: 480px;
+    padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+    animation: slide-up .25s ease;
+  }
+  @keyframes slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  #modal h3 { font-size: 18px; margin-bottom: 4px; }
+  #modal .sub { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+  .modal-field { margin-bottom: 14px; }
+  .modal-field label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+  .modal-field select, .modal-field input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 10px 12px;
+    font-size: 15px; font-family: inherit; outline: none;
+    -webkit-appearance: none;
+  }
+  .modal-field select:focus, .modal-field input:focus { border-color: var(--accent); }
+  .modal-row { display: flex; gap: 10px; }
+  .modal-row .modal-field { flex: 1; }
+  #modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+  .btn {
+    flex: 1; padding: 13px; border-radius: 10px; font-size: 15px;
+    font-weight: 700; cursor: pointer; border: none; font-family: inherit;
+    transition: opacity .15s;
+  }
+  .btn:active { opacity: .7; }
+  .btn-cancel { background: var(--surface2); color: var(--text2); }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+
+  /* session detail modal */
+  #detail-modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 300;
+    background: rgba(0,0,0,.6); backdrop-filter: blur(4px);
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  #detail-modal-backdrop.open { display: flex; }
+  #detail-modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    width: 100%; max-width: 360px;
+    padding: 24px;
+    animation: pop-in .2s ease;
+  }
+  @keyframes pop-in { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #detail-modal h3 { font-size: 20px; margin-bottom: 4px; }
+  #detail-modal .dm-meta { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+  #detail-modal .dm-trainer { font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 16px; }
+  .status-row { display: flex; gap: 10px; margin-bottom: 16px; }
+  .status-btn {
+    flex: 1; padding: 10px; border-radius: 10px;
+    border: 2px solid var(--border); background: transparent;
+    color: var(--text2); font-size: 13px; font-weight: 700;
+    cursor: pointer; font-family: inherit; transition: all .15s;
+  }
+  .status-btn.active-pending { border-color: var(--yellow); color: var(--yellow); background: rgba(245,200,66,.1); }
+  .status-btn.active-confirmed { border-color: var(--green); color: var(--green); background: rgba(45,212,160,.1); }
+  .status-btn:active { opacity: .7; }
+  #dm-delete {
+    width: 100%; padding: 10px; border-radius: 10px;
+    border: 1px solid rgba(240,91,107,.3); background: rgba(240,91,107,.08);
+    color: var(--red); font-size: 13px; font-weight: 700;
+    cursor: pointer; font-family: inherit; margin-bottom: 12px;
+    transition: background .15s;
+  }
+  #dm-delete:active { background: rgba(240,91,107,.2); }
+  #dm-close {
+    width: 100%; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text2); font-size: 13px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+  }
+
+  /* ── View toggle ── */
+  #view-toggle { display: flex; gap: 6px; }
+  .vbtn {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text2); border-radius: 8px; padding: 5px 10px;
+    cursor: pointer; font-size: 11px; font-weight: 700; letter-spacing: .5px;
+    transition: all .15s;
+  }
+  .vbtn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* ── Summary view ── */
+  #summary-view { display: none; padding: 12px 16px 80px; }
+  #summary-view.visible { display: block; }
+  #calendar-view.hidden { display: none; }
+  .summary-trainer {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 10px;
+  }
+  .st-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .st-name { font-size: 15px; font-weight: 700; }
+  .st-counts { display: flex; gap: 12px; }
+  .st-pill {
+    padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
+  }
+  .st-pill.p { background: rgba(245,200,66,.15); color: var(--yellow); }
+  .st-pill.c { background: rgba(45,212,160,.15); color: var(--green); }
+  .st-bar-bg { height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .st-bar-fill { height: 100%; background: var(--green); border-radius: 3px; transition: width .4s; }
+
+  /* empty cell */
+  .empty-row { height: 2px; background: transparent; }
+
+  /* Responsive */
+  @media (min-width: 640px) {
+    :root { --cell-w: 72px; --cell-h: 52px; --name-w: 150px; }
+    .chip { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div id="header-top">
+    <div id="logo">Gym<span>Track</span></div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <div id="view-toggle">
+        <button class="vbtn active" onclick="setView('calendar')">Calendar</button>
+        <button class="vbtn" onclick="setView('summary')">Summary</button>
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:2px">
+    <div id="week-nav">
+      <button class="nav-btn" onclick="navWeek(-1)">‹</button>
+      <span id="week-label"></span>
+      <button class="nav-btn" onclick="navWeek(1)">›</button>
+    </div>
+    <button class="nav-btn" onclick="goToday()" style="font-size:11px;padding:6px 10px">Today</button>
+  </div>
+  <div id="tab-bar"></div>
+</div>
+
+<div id="main">
+  <div id="calendar-view">
+    <div id="grid-wrap"></div>
+  </div>
+  <div id="summary-view">
+    <div id="summary-content"></div>
+  </div>
+</div>
+
+<div id="stats-bar">
+  <div class="stat">
+    <div class="stat-n yellow" id="stat-pending">0</div>
+    <div class="stat-l">Pending</div>
+  </div>
+  <div class="stat">
+    <div class="stat-n green" id="stat-confirmed">0</div>
+    <div class="stat-l">Confirmed</div>
+  </div>
+  <div class="stat">
+    <div class="stat-n" id="stat-total">0</div>
+    <div class="stat-l">Total</div>
+  </div>
+  <div id="conf-pct"><span id="pct-val">—</span>%<br><span style="font-size:10px;color:var(--muted)">CONFIRMED</span></div>
+</div>
+
+<button id="fab" onclick="openAddModal()" title="Add Session">＋</button>
+
+<!-- Add Session Modal -->
+<div id="modal-backdrop" onclick="if(event.target===this)closeModal()">
+  <div id="modal">
+    <h3 id="modal-title">Add Session</h3>
+    <p class="sub">Log a new training session</p>
+    <div class="modal-field">
+      <label>Trainer</label>
+      <select id="m-trainer"></select>
+    </div>
+    <div class="modal-row">
+      <div class="modal-field">
+        <label>Day</label>
+        <select id="m-day"></select>
+      </div>
+      <div class="modal-field">
+        <label>Time</label>
+        <select id="m-time"></select>
+      </div>
+    </div>
+    <div class="modal-field">
+      <label>Client Name</label>
+      <input type="text" id="m-client" placeholder="e.g. John S" autocomplete="off">
+    </div>
+    <div id="modal-btns">
+      <button class="btn btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSession()">Save Session</button>
+    </div>
+  </div>
+</div>
+
+<!-- Session Detail Modal -->
+<div id="detail-modal-backdrop" onclick="if(event.target===this)closeDetailModal()">
+  <div id="detail-modal">
+    <div class="dm-trainer" id="dm-trainer"></div>
+    <h3 id="dm-client"></h3>
+    <div class="dm-meta" id="dm-meta"></div>
+    <div class="status-row">
+      <button class="status-btn" id="dm-btn-pending" onclick="setStatus('pending')">⏳ Pending</button>
+      <button class="status-btn" id="dm-btn-confirmed" onclick="setStatus('confirmed')">✓ Confirmed</button>
+    </div>
+    <button id="dm-delete" onclick="deleteSession()">Delete Session</button>
+    <button id="dm-close" onclick="closeDetailModal()">Close</button>
+  </div>
+</div>
+
+<script>
+// ─── Data ───────────────────────────────────────────────────────────────
+const TRAINERS = [
+  'Aemar Eufemio','Alex Robinson','Anthony Arauza','Anthony Hernandez',
+  'Ben Gonzales','Bill Simpson','Carlos Diaz','Christina Rodriguez',
+  'Dmitry Gavrilov','Gerardo Kroell','Isaiah Juan','Jake Merves',
+  'Joe Wilson','John Showalter','Jon Mendoza','Julian Marshburn',
+  'Mickey Garcia',"Ocean LaLuce d'Luna",'Sheh Brunelli',
+  'Trever Brunelli','Troy Weakley'
+];
+
+// Times: 5:45, 6:00, 6:30, 7:00, 7:30 … 21:00  (half-hour slots)
+function buildTimes() {
+  const slots = [];
+  // 5:45 special
+  slots.push({h:5,m:45,label:'5:45',half:false});
+  for (let h=6; h<=20; h++) {
+    slots.push({h,m:0,label:`${h}:00`,half:false});
+    slots.push({h,m:30,label:`${h}:30`,half:true});
+  }
+  slots.push({h:21,m:0,label:'9pm',half:false});
+  return slots;
+}
+const TIMES = buildTimes();
+
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+
+// ─── State ───────────────────────────────────────────────────────────────
+let sessions = {}; // key: `${weekKey}|${day}|${trainer}|${timeKey}` => {client, status}
+let currentWeekStart = getThisMonday();
+let currentDay = DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
+let currentView = 'calendar';
+let detailKey = null;
+
+function getThisMonday() {
+  const d = new Date();
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  d.setHours(0,0,0,0);
+  return d;
+}
+
+function weekKey(date) {
+  return date.toISOString().slice(0,10);
+}
+
+function getWeekDates(monday) {
+  return DAYS.map((d,i) => {
+    const dt = new Date(monday);
+    dt.setDate(monday.getDate() + i);
+    return dt;
+  });
+}
+
+function fmtDate(d) {
+  return d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+}
+
+function sessionKey(day, trainer, timeKey) {
+  return `${weekKey(currentWeekStart)}|${day}|${trainer}|${timeKey}`;
+}
+
+function timeKey(h,m) { return `${h}:${String(m).padStart(2,'0')}`; }
+
+// ─── Storage ─────────────────────────────────────────────────────────────
+function save() {
+  try { localStorage.setItem('gymtrack_sessions', JSON.stringify(sessions)); } catch(e){}
+}
+function load() {
+  try {
+    const d = localStorage.getItem('gymtrack_sessions');
+    if (d) sessions = JSON.parse(d);
+  } catch(e) {}
+}
+
+// ─── Initial data from spreadsheet (Apr 27 2026 week) ────────────────────
+function seedData() {
+  if (Object.keys(sessions).length > 0) return;
+
+  // Seed from the Apr 27 2026 sheet (current week)
+  const wk = '2026-04-27';
+  const add = (day, trainer, h, m, client, status='pending') => {
+    const k = `${wk}|${day}|${trainer}|${timeKey(h,m)}`;
+    sessions[k] = {client, status};
+  };
+
+  // Monday Apr 27 — Aemar's row: Aemar works 9:30, 10:00
+  add('Monday','Aemar Eufemio',9,30,'Aemar Client','pending');
+  add('Monday','Aemar Eufemio',10,0,'Aemar Client','pending');
+
+  // Ben Gonzales Monday
+  add('Monday','Ben Gonzales',7,0,'Client',  'pending');
+  add('Monday','Ben Gonzales',9,0,'Client',  'pending');
+  add('Monday','Ben Gonzales',15,0,'Client', 'pending');
+  add('Monday','Ben Gonzales',16,0,'Client', 'pending');
+
+  // Joe Wilson Monday
+  add('Monday','Joe Wilson',7,0,'Client','pending');
+  add('Monday','Joe Wilson',9,0,'Client','pending');
+  add('Monday','Joe Wilson',11,0,'Client','pending');
+  add('Monday','Joe Wilson',14,0,'Client','pending');
+  add('Monday','Joe Wilson',16,0,'Client','pending');
+  add('Monday','Joe Wilson',18,0,'Client','pending');
+  add('Monday','Joe Wilson',19,0,'Client','pending');
+
+  // Jon Mendoza Monday
+  add('Monday','Jon Mendoza',8,30,'Client','pending');
+
+  // Dmitry Gavrilov Monday
+  add('Monday','Dmitry Gavrilov',7,30,'Client','pending');
+
+  // Bill Simpson Monday
+  add('Monday','Bill Simpson',11,0,'Client','pending');
+
+  // Anthony Hernandez Monday
+  add('Monday','Anthony Hernandez',10,0,'Client','pending');
+
+  // Isaiah Juan Monday
+  add('Monday','Isaiah Juan',12,0,'Client','pending');
+  add('Monday','Isaiah Juan',13,0,'Client','pending');
+  add('Monday','Isaiah Juan',14,0,'Client','pending');
+  add('Monday','Isaiah Juan',16,0,'Client','pending');
+  add('Monday','Isaiah Juan',18,0,'Client','pending');
+
+  // Julian Marshburn Monday
+  add('Monday','Julian Marshburn',14,0,'Client','pending');
+
+  // Troy Weakley Monday
+  add('Monday','Troy Weakley',6,0,'Client','pending');
+  add('Monday','Troy Weakley',6,30,'Client','pending');
+  add('Monday','Troy Weakley',10,0,'Client','pending');
+  add('Monday','Troy Weakley',10,30,'Client','pending');
+
+  // Sheh Brunelli Monday
+  add('Monday','Sheh Brunelli',5,45,'Client','pending');
+
+  // Tuesday
+  add('Tuesday','Sheh Brunelli',5,45,'Client','pending');
+  add('Tuesday','Joe Wilson',6,0,'Client','pending');
+  add('Tuesday','Anthony Arauza',7,0,'Client','pending');
+  add('Tuesday','Ben Gonzales',7,0,'Client','pending');
+  add('Tuesday','Ben Gonzales',8,0,'Client','pending');
+  add('Tuesday','Ben Gonzales',9,0,'Client','pending');
+  add('Tuesday','Mickey Garcia',9,0,'Client','pending');
+  add('Tuesday','Mickey Garcia',10,0,'Client','pending');
+  add('Tuesday','Mickey Garcia',11,0,'Client','pending');
+  add('Tuesday','Jake Merves',8,30,'Client','pending');
+  add('Tuesday','Jake Merves',9,30,'Client','pending');
+  add('Tuesday','Isaiah Juan',8,0,'Client','pending');
+  add('Tuesday','Alex Robinson',9,0,'Client','pending');
+
+  save();
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────
+function render() {
+  updateHeader();
+  if (currentView === 'calendar') renderCalendar();
+  else renderSummary();
+  updateStats();
+}
+
+function updateHeader() {
+  const dates = getWeekDates(currentWeekStart);
+  const first = fmtDate(dates[0]);
+  const last  = fmtDate(dates[6]);
+  document.getElementById('week-label').textContent = `${first} – ${last}`;
+
+  const tabBar = document.getElementById('tab-bar');
+  tabBar.innerHTML = '';
+  DAYS.forEach((d,i) => {
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (d === currentDay ? ' active' : '');
+    btn.textContent = `${d.slice(0,3)} ${fmtDate(dates[i])}`;
+    btn.onclick = () => { currentDay = d; render(); };
+    tabBar.appendChild(btn);
+  });
+
+  // measure header height
+  requestAnimationFrame(() => {
+    const h = document.getElementById('header').offsetHeight;
+    document.getElementById('main').style.top = h + 'px';
+  });
+}
+
+function renderCalendar() {
+  document.getElementById('calendar-view').classList.remove('hidden');
+  document.getElementById('summary-view').classList.remove('visible');
+
+  const wrap = document.getElementById('grid-wrap');
+  wrap.innerHTML = '';
+
+  const section = document.createElement('div');
+  section.className = 'day-section';
+
+  const label = document.createElement('div');
+  label.className = 'day-label';
+  const dates = getWeekDates(currentWeekStart);
+  const dayIdx = DAYS.indexOf(currentDay);
+  label.textContent = `${currentDay}  ·  ${fmtDate(dates[dayIdx])}`;
+  section.appendChild(label);
+
+  const outer = document.createElement('div');
+  outer.className = 'day-scroll-outer';
+
+  const table = document.createElement('div');
+  table.className = 'day-grid';
+
+  // time header
+  const hrow = document.createElement('div');
+  hrow.className = 'time-header';
+  const corner = document.createElement('div');
+  corner.className = 'time-corner';
+  corner.textContent = 'Trainer';
+  hrow.appendChild(corner);
+  TIMES.forEach(t => {
+    const tc = document.createElement('div');
+    tc.className = 'time-cell' + (t.half ? ' half' : '');
+    tc.textContent = t.label;
+    hrow.appendChild(tc);
+  });
+  table.appendChild(hrow);
+
+  // trainer rows
+  TRAINERS.forEach(trainer => {
+    // check if trainer has any sessions this day (or show all)
+    const row = document.createElement('div');
+    row.className = 'trainer-row';
+
+    const nameCell = document.createElement('div');
+    nameCell.className = 'trainer-name';
+    // first name + last initial
+    const parts = trainer.split(' ');
+    nameCell.textContent = parts.length > 1 ? `${parts[0]} ${parts[parts.length-1][0]}.` : trainer;
+    nameCell.title = trainer;
+    row.appendChild(nameCell);
+
+    TIMES.forEach(t => {
+      const cell = document.createElement('div');
+      cell.className = 'session-cell' + (t.half ? ' half-hour' : '');
+
+      const tk = timeKey(t.h, t.m);
+      const key = sessionKey(currentDay, trainer, tk);
+      const sess = sessions[key];
+
+      if (sess) {
+        const chip = document.createElement('div');
+        chip.className = `chip ${sess.status}`;
+        chip.textContent = sess.client || 'Client';
+        chip.onclick = () => openDetailModal(key);
+        cell.appendChild(chip);
+      }
+
+      cell.ondblclick = () => {
+        openAddModalPrefilled(trainer, currentDay, t.h, t.m);
+      };
+
+      row.appendChild(cell);
+    });
+
+    table.appendChild(row);
+  });
+
+  outer.appendChild(table);
+  section.appendChild(outer);
+  wrap.appendChild(section);
+
+  // hint
+  const hint = document.createElement('div');
+  hint.style.cssText = 'text-align:center;color:var(--muted);font-size:11px;padding:12px 0 4px';
+  hint.textContent = 'Tap a session to confirm · Double-tap empty cell to add';
+  wrap.appendChild(hint);
+}
+
+function renderSummary() {
+  document.getElementById('calendar-view').classList.add('hidden');
+  document.getElementById('summary-view').classList.add('visible');
+
+  const wk = weekKey(currentWeekStart);
+  const content = document.getElementById('summary-content');
+  content.innerHTML = '<div style="font-size:13px;font-weight:700;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:12px">Week Summary</div>';
+
+  const trainerStats = {};
+  TRAINERS.forEach(t => { trainerStats[t] = {pending:0, confirmed:0}; });
+
+  Object.entries(sessions).forEach(([k, v]) => {
+    if (!k.startsWith(wk)) return;
+    const trainer = k.split('|')[2];
+    if (trainerStats[trainer]) {
+      trainerStats[trainer][v.status]++;
+    }
+  });
+
+  // sort by total desc
+  const sorted = TRAINERS
+    .map(t => ({trainer: t, ...trainerStats[t]}))
+    .filter(s => s.pending + s.confirmed > 0)
+    .sort((a,b) => (b.pending+b.confirmed) - (a.pending+a.confirmed));
+
+  if (sorted.length === 0) {
+    content.innerHTML += '<div style="color:var(--muted);text-align:center;margin-top:40px;font-size:14px">No sessions logged this week</div>';
+    return;
+  }
+
+  sorted.forEach(s => {
+    const total = s.pending + s.confirmed;
+    const pct = total ? Math.round(s.confirmed/total*100) : 0;
+    const div = document.createElement('div');
+    div.className = 'summary-trainer';
+    div.innerHTML = `
+      <div class="st-top">
+        <div class="st-name">${s.trainer}</div>
+        <div class="st-counts">
+          ${s.pending ? `<span class="st-pill p">⏳ ${s.pending}</span>` : ''}
+          ${s.confirmed ? `<span class="st-pill c">✓ ${s.confirmed}</span>` : ''}
+        </div>
+      </div>
+      <div class="st-bar-bg"><div class="st-bar-fill" style="width:${pct}%"></div></div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px">${s.confirmed}/${total} sessions confirmed · ${total} sessions total</div>
+    `;
+    content.appendChild(div);
+  });
+}
+
+function updateStats() {
+  const wk = weekKey(currentWeekStart);
+  let pending = 0, confirmed = 0;
+  Object.entries(sessions).forEach(([k,v]) => {
+    if (!k.startsWith(wk)) return;
+    if (v.status === 'pending') pending++;
+    else confirmed++;
+  });
+  const total = pending + confirmed;
+  document.getElementById('stat-pending').textContent = pending;
+  document.getElementById('stat-confirmed').textContent = confirmed;
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('pct-val').textContent = total ? Math.round(confirmed/total*100) : '—';
+}
+
+// ─── Navigation ───────────────────────────────────────────────────────────
+function navWeek(dir) {
+  const d = new Date(currentWeekStart);
+  d.setDate(d.getDate() + dir * 7);
+  currentWeekStart = d;
+  currentDay = DAYS[0];
+  render();
+}
+
+function goToday() {
+  currentWeekStart = getThisMonday();
+  const today = new Date();
+  const idx = today.getDay() === 0 ? 6 : today.getDay() - 1;
+  currentDay = DAYS[idx];
+  render();
+}
+
+// ─── Add Modal ────────────────────────────────────────────────────────────
+function populateAddModal(trainerVal, dayVal, h, m) {
+  const sel = document.getElementById('m-trainer');
+  sel.innerHTML = TRAINERS.map(t => `<option value="${t}" ${t===trainerVal?'selected':''}>${t}</option>`).join('');
+
+  const dates = getWeekDates(currentWeekStart);
+  const ds = document.getElementById('m-day');
+  ds.innerHTML = DAYS.map((d,i) => `<option value="${d}" ${d===dayVal?'selected':''}>${d} (${fmtDate(dates[i])})</option>`).join('');
+
+  const ts = document.getElementById('m-time');
+  ts.innerHTML = TIMES.map(t => {
+    const v = timeKey(t.h,t.m);
+    const sel = (t.h===h&&t.m===m)?'selected':'';
+    return `<option value="${v}" ${sel}>${t.label}</option>`;
+  }).join('');
+}
+
+function openAddModal() {
+  const today = new Date();
+  const idx = today.getDay() === 0 ? 6 : today.getDay() - 1;
+  populateAddModal(TRAINERS[0], currentDay, 9, 0);
+  document.getElementById('m-client').value = '';
+  document.getElementById('modal-title').textContent = 'Add Session';
+  document.getElementById('modal-backdrop').classList.add('open');
+}
+
+function openAddModalPrefilled(trainer, day, h, m) {
+  populateAddModal(trainer, day, h, m);
+  document.getElementById('m-client').value = '';
+  document.getElementById('modal-title').textContent = 'Add Session';
+  document.getElementById('modal-backdrop').classList.add('open');
+  setTimeout(() => document.getElementById('m-client').focus(), 300);
+}
+
+function closeModal() {
+  document.getElementById('modal-backdrop').classList.remove('open');
+}
+
+function saveSession() {
+  const trainer = document.getElementById('m-trainer').value;
+  const day = document.getElementById('m-day').value;
+  const tVal = document.getElementById('m-time').value;
+  const client = document.getElementById('m-client').value.trim() || 'Client';
+  const [h,m] = tVal.split(':').map(Number);
+
+  const key = sessionKey(day, trainer, timeKey(h,m));
+  sessions[key] = {client, status: 'pending'};
+  save();
+  closeModal();
+  currentDay = day;
+  render();
+}
+
+// ─── Detail Modal ──────────────────────────────────────────────────────────
+function openDetailModal(key) {
+  detailKey = key;
+  const sess = sessions[key];
+  const parts = key.split('|');
+  const day = parts[1], trainer = parts[2], tk = parts[3];
+
+  document.getElementById('dm-trainer').textContent = trainer;
+  document.getElementById('dm-client').textContent = sess.client || 'Client';
+  document.getElementById('dm-meta').textContent = `${day} · ${tk}`;
+
+  document.getElementById('dm-btn-pending').className = 'status-btn' + (sess.status==='pending'?' active-pending':'');
+  document.getElementById('dm-btn-confirmed').className = 'status-btn' + (sess.status==='confirmed'?' active-confirmed':'');
+
+  document.getElementById('detail-modal-backdrop').classList.add('open');
+}
+
+function closeDetailModal() {
+  document.getElementById('detail-modal-backdrop').classList.remove('open');
+  detailKey = null;
+}
+
+function setStatus(status) {
+  if (!detailKey) return;
+  sessions[detailKey].status = status;
+  save();
+  document.getElementById('dm-btn-pending').className = 'status-btn' + (status==='pending'?' active-pending':'');
+  document.getElementById('dm-btn-confirmed').className = 'status-btn' + (status==='confirmed'?' active-confirmed':'');
+  render();
+}
+
+function deleteSession() {
+  if (!detailKey) return;
+  if (!confirm('Delete this session?')) return;
+  delete sessions[detailKey];
+  save();
+  closeDetailModal();
+  render();
+}
+
+// ─── View toggle ──────────────────────────────────────────────────────────
+function setView(v) {
+  currentView = v;
+  document.querySelectorAll('.vbtn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  render();
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────
+load();
+seedData();
+goToday();
+</script>
+</body>
+</html>
